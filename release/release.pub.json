@@ -1,0 +1,5 @@
+{
+  "format": "trustgate-middleware.release-key/v1",
+  "alg": "Ed25519",
+  "publicKey": "sZHrSAPSpZjqkBPd5ArvFVplfwkzpY5cphuGd69pvW4"
+}
