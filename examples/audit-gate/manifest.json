@@ -1,0 +1,20 @@
+{
+  "apiVersion": 1,
+  "name": "mcp-audit-gate",
+  "version": "0.1.0",
+  "description": "Quarantine tools marked by an MCP tool-poisoning audit evidence file; fail-closed when the evidence is missing or invalid.",
+  "entry": "plugin.mjs",
+  "entryDigest": "1f8dc12a06293ee49e5708a00a000fe7245cc18729f6291be14442fdbd519911",
+  "command": [
+    "node",
+    "plugin.mjs"
+  ],
+  "capabilities": [
+    "tools:read"
+  ],
+  "timeoutMs": 1500,
+  "failMode": "closed",
+  "config": {
+    "evidencePath": "./evidence.sample.json"
+  }
+}

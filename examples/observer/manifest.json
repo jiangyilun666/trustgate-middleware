@@ -1,0 +1,24 @@
+{
+  "apiVersion": 1,
+  "name": "observer",
+  "version": "0.1.0",
+  "description": "Minimal no-op/example plugin: allow by default; optional deny/escalate/quarantine from config.",
+  "entry": "plugin.mjs",
+  "entryDigest": "f409126e3c58aa4dd98cd2c5059a5b29df3ebede18039b7424cd655ad05f8ba2",
+  "command": [
+    "node",
+    "plugin.mjs"
+  ],
+  "capabilities": [
+    "tools:read"
+  ],
+  "timeoutMs": 1000,
+  "failMode": "closed",
+  "config": {
+    "blockTools": [
+      "demo.write"
+    ],
+    "denyTools": [],
+    "escalateTools": []
+  }
+}
