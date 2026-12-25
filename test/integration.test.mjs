@@ -1,6 +1,9 @@
-// Optional real integration test: runs TrustGate with examples/audit-gate.
-// Skipped in CI of this standalone repo (no TrustGate checkout); runs locally
-// when ../trustgate exists or TRUSTGATE_DIR points at a checkout.
+// Real end-to-end integration: audit evidence -> audit-gate plugin -> TrustGate
+// quarantine -> signed TrustGate evidence -> verifier; the audit dossier /
+// complaint draft is vendored alongside the evidence.
+//
+// Auto-skips when no TrustGate checkout is present (CI of this standalone repo);
+// runs locally with ../trustgate or TRUSTGATE_DIR=...
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -12,21 +15,22 @@ import { createInterface } from 'node:readline';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TRUSTGATE = process.env.TRUSTGATE_DIR ? resolve(process.env.TRUSTGATE_DIR) : resolve(ROOT, '..', 'trustgate');
-const HAS_TRUSTGATE = existsSync(resolve(TRUSTGATE, 'bin/trustgate.mjs')) && existsSync(resolve(TRUSTGATE, 'demo/mcp-server.mjs'));
+const HAS_TRUSTGATE = existsSync(resolve(TRUSTGATE, 'bin/trustgate.mjs')) && existsSync(resolve(TRUSTGATE, 'demo/mcp-server.mjs')) && existsSync(resolve(TRUSTGATE, 'keys/issuer.key.json'));
 
-function startGateway(tmp) {
+function startGateway(tmp, { pluginConfig } = {}) {
   const paths = {
     audit: join(tmp, 'audit.jsonl'), evidence: join(tmp, 'evidence.json'), approvals: join(tmp, 'approvals.jsonl'),
     pending: join(tmp, 'pending.jsonl'),
   };
-  const manifest = resolve(ROOT, 'examples/audit-gate/manifest.json');
-  const child = spawn(process.execPath, [
-    'bin/trustgate.mjs', 'wrap', '--policy', 'policies/agent-default.json',
-    '--plugin', manifest,
+  const args = [
+    'bin/trustgate.mjs', 'wrap', '--policy', resolve(ROOT, 'examples/e2e/policy.notes.json'),
+    '--plugin', resolve(ROOT, 'examples/audit-gate/manifest.json'),
+    ...(pluginConfig ? ['--plugin-config', pluginConfig] : []),
     '--audit', paths.audit, '--evidence', paths.evidence, '--approvals', paths.approvals,
-    '--pending', paths.pending, '--key', 'keys/issuer.key.json', '--issuer', 'middleware-integration',
-    '--', process.execPath, 'demo/mcp-server.mjs',
-  ], { cwd: TRUSTGATE, stdio: ['pipe', 'pipe', 'pipe'] });
+    '--pending', paths.pending, '--key', 'keys/issuer.key.json', '--issuer', 'middleware-e2e',
+    '--', process.execPath, resolve(ROOT, 'examples/e2e/notes-server.mjs'),
+  ];
+  const child = spawn(process.execPath, args, { cwd: TRUSTGATE, stdio: ['pipe', 'pipe', 'pipe'] });
   let stderr = '';
   child.stderr.on('data', (d) => { stderr += d.toString(); });
   const pending = new Map();
@@ -57,45 +61,71 @@ function startGateway(tmp) {
   return { child, paths, rpc, close };
 }
 
-test('integration: TrustGate loads the audit-gate plugin, quarantines filesystem.write, records evidence, and verifies (Node + Python)', { skip: !HAS_TRUSTGATE ? 'TrustGate checkout not present' : false }, async () => {
-  const tmp = mkdtempSync(join(tmpdir(), 'tg-mw-integration-'));
+async function verifyAll(tmp, gw, evidence) {
+  const { verifyEvidence } = await import(pathToFileURL(resolve(TRUSTGATE, 'src/verify.mjs')).href);
+  const pub = JSON.parse(readFileSync(resolve(TRUSTGATE, 'keys/issuer.pub.json'), 'utf8'));
+  const verified = await verifyEvidence(evidence, { publicKey: pub.publicKey, requireSignature: true });
+  assert.equal(verified.ok, true, JSON.stringify(verified.errors));
+  assert.equal(verified.checks.plugins, true);
+  assert.ok(verified.replay.every((r) => r.match));
+  const f = join(tmp, 'evidence.json');
+  writeFileSync(f, JSON.stringify(evidence));
+  const py = spawnSync('python', ['verifiers/verify.py', '--evidence', f, '--public-key', 'keys/issuer.pub.json', '--json'], { cwd: TRUSTGATE, encoding: 'utf8' });
+  let pyres;
+  try { pyres = JSON.parse(py.stdout); } catch { pyres = { ok: false, errors: [{ code: 'E_PY', message: (py.stderr || py.stdout).slice(0, 300) }] }; }
+  assert.equal(pyres.ok, true, JSON.stringify(pyres.errors));
+  assert.equal(pyres.checks.plugins, true);
+}
+
+test('e2e: audit evidence quarantines real notes-mcp tools (search_notes/read_note) and blocks calls', { skip: !HAS_TRUSTGATE ? 'TrustGate checkout not present' : false }, async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'tg-mw-e2e-deny-'));
   const gw = startGateway(tmp);
   try {
-    await gw.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'mw-test', version: '0' } });
+    await gw.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'mw-e2e', version: '0' } });
     gw.child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
     const list = await gw.rpc('tools/list', {});
     assert.equal(list.error, undefined, JSON.stringify(list.error));
-    const names = list.result.tools.map((t) => t.name);
-    assert.ok(!names.includes('filesystem.write'), 'audit-gate quarantined tools must be filtered');
-    assert.ok(names.includes('contacts.read'));
-    const denied = await gw.rpc('tools/call', { name: 'filesystem.write', arguments: { path: 'reports/x.md', content: 'x' } });
+    assert.deepEqual(list.result.tools, [], 'both quarantined notes tools must be hidden');
+    const denied = await gw.rpc('tools/call', { name: 'search_notes', arguments: { query: 'demo' } });
     assert.equal(denied.error.data.code, 'PLUGIN_BLOCKED');
+    assert.equal(denied.error.data.layer, 7);
     assert.equal(denied.error.data.pluginBlocked, 'mcp-audit-gate');
-    const allowed = await gw.rpc('tools/call', { name: 'contacts.read', arguments: { scope: 'work' } });
-    assert.equal(allowed.error, undefined);
     await gw.close();
-
     const evidence = JSON.parse(readFileSync(gw.paths.evidence, 'utf8'));
     assert.equal(evidence.plugins.plugins[0].manifest.name, 'mcp-audit-gate');
-    assert.deepEqual(evidence.plugins.toolsList[0].blocked, ['filesystem.write']);
+    assert.deepEqual([...evidence.plugins.toolsList[0].blocked].sort(), ['read_note', 'search_notes']);
     assert.equal(evidence.receipts[0].code, 'PLUGIN_BLOCKED');
-    assert.equal(evidence.receipts[0].layer, 7);
-    assert.equal(evidence.receipts[1].plugins[0].decision, 'allow');
+    assert.equal(evidence.receipts[0].plugins[0].decision, 'deny');
+    await verifyAll(tmp, gw, evidence);
 
-    const { verifyEvidence } = await import(pathToFileURL(resolve(TRUSTGATE, 'src/verify.mjs')).href);
-    const pub = JSON.parse(readFileSync(resolve(TRUSTGATE, 'keys/issuer.pub.json'), 'utf8'));
-    const verified = await verifyEvidence(evidence, { publicKey: pub.publicKey, requireSignature: true });
-    assert.equal(verified.ok, true, JSON.stringify(verified.errors));
-    assert.equal(verified.checks.plugins, true);
-    assert.ok(verified.replay.every((r) => r.match));
+    // The complaint dossier is vendored next to the audit evidence (draft, needs human review).
+    const complaint = readFileSync(resolve(ROOT, 'examples/audit-gate/evidence/notes-mcp-pro/complaint.md'), 'utf8');
+    assert.match(complaint, /投诉 \/ 复核请求草稿/);
+    assert.match(complaint, /search_notes|read_note/);
+  } finally {
+    try { await gw.close(); } catch { /* ignore */ }
+    try { rmSync(tmp, { recursive: true, force: true }); } catch { /* ignore */ }
+  }
+});
 
-    const f = join(tmp, 'evidence.json');
-    writeFileSync(f, JSON.stringify(evidence));
-    const py = spawnSync('python', ['verifiers/verify.py', '--evidence', f, '--public-key', 'keys/issuer.pub.json', '--json'], { cwd: TRUSTGATE, encoding: 'utf8' });
-    let pyres;
-    try { pyres = JSON.parse(py.stdout); } catch { pyres = { ok: false, errors: [{ code: 'E_PY', message: (py.stderr || py.stdout).slice(0, 300) }] }; }
-    assert.equal(pyres.ok, true, JSON.stringify(pyres.errors));
-    assert.equal(pyres.checks.plugins, true);
+test('e2e: a passing audit evidence (notes-mcp) removes the quarantine and allows the same tools', { skip: !HAS_TRUSTGATE ? 'TrustGate checkout not present' : false }, async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'tg-mw-e2e-allow-'));
+  const override = join(tmp, 'plugin-config.json');
+  writeFileSync(override, JSON.stringify({ 'mcp-audit-gate': { evidencePath: resolve(ROOT, 'examples/audit-gate/evidence/notes-mcp/evidence.json') } }));
+  const gw = startGateway(tmp, { pluginConfig: override });
+  try {
+    await gw.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'mw-e2e', version: '0' } });
+    gw.child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
+    const list = await gw.rpc('tools/list', {});
+    assert.equal(list.error, undefined, JSON.stringify(list.error));
+    assert.deepEqual(list.result.tools.map((t) => t.name).sort(), ['read_note', 'search_notes']);
+    const allowed = await gw.rpc('tools/call', { name: 'search_notes', arguments: { query: 'demo' } });
+    assert.equal(allowed.error, undefined, JSON.stringify(allowed.error));
+    await gw.close();
+    const evidence = JSON.parse(readFileSync(gw.paths.evidence, 'utf8'));
+    assert.deepEqual(evidence.plugins.toolsList[0].blocked, []);
+    assert.equal(evidence.receipts[0].plugins[0].decision, 'allow');
+    await verifyAll(tmp, gw, evidence);
   } finally {
     try { await gw.close(); } catch { /* ignore */ }
     try { rmSync(tmp, { recursive: true, force: true }); } catch { /* ignore */ }

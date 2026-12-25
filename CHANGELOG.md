@@ -1,3 +1,20 @@
+## 0.1.1 — 2026-12-25
+
+- **Real notes-mcp end-to-end**: default `audit-gate` config now points at the
+  vendored real `notes-mcp-pro` audit evidence (quarantines `search_notes`,
+  `read_note`); `examples/e2e/` adds a minimal notes MCP server, policy, and
+  two real TrustGate integration tests (fail pack → tools hidden + `PLUGIN_BLOCKED`;
+  pass pack via `--plugin-config` → tools allowed; Node + Python verifiers).
+- **Security baseline**: branch protection (test check, PR review, conversation
+  resolution), PVR, vulnerability alerts, automated security fixes, secret
+  scanning + push protection, CodeQL default setup, gitleaks/semgrep/trivy/osv
+  scan workflow + pinned toolchain, `SECURITY-REPORT.md`.
+- **Release provenance**: v0.1.1 release includes a reproducible tarball,
+  `SHA256SUMS`, a signed `release-manifest.json` (Ed25519), public key and
+  verification instructions.
+- Tests: 6 standalone + 2 real E2E (auto-skip without TrustGate). No runtime
+  deps; Node >= 22.18.
+
 # Changelog
 
 ## 0.1.0 — 2026-12-25

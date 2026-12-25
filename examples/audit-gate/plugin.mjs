@@ -1,6 +1,6 @@
 // Reference plugin: enforce an MCP tool-poisoning audit evidence file.
 //
-// Config: { evidencePath: "./evidence.sample.json" }
+// Config: { evidencePath: "./evidence/notes-mcp-pro/evidence.json" }
 // Contract (mcp-tool-poisoning-audit.evidence/v1):
 //   { format, target:{name,version}, quarantine:[{tool, reason}], summary:{...} }
 // Fail-closed: a missing/invalid evidence file, wrong format, or wrong target
@@ -14,7 +14,7 @@ let loaded = null;
 
 function loadEvidence(config) {
   if (loaded) return loaded;
-  const path = resolve(process.cwd(), String(config.evidencePath || './evidence.sample.json'));
+  const path = resolve(process.cwd(), String(config.evidencePath || './evidence/notes-mcp-pro/evidence.json'));
   let evidence = null;
   let error = null;
   try {

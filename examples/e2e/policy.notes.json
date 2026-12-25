@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "middleware-e2e-notes",
+  "tools": {
+    "search_notes": { "risk": "low", "approval": "auto", "tags": ["read"] },
+    "read_note": { "risk": "low", "approval": "auto", "tags": ["read"] }
+  },
+  "approvals": { "ttlSeconds": 600, "approvers": [] },
+  "audit": { "maskKeys": [] }
+}

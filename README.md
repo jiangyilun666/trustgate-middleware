@@ -3,10 +3,10 @@
 **Plugin SDK, reference plugins and independent conformance runner for TrustGate MCP plugin API v1.**
 
 [![CI](https://github.com/jiangyilun666/trustgate-middleware/actions/workflows/ci.yml/badge.svg)](https://github.com/jiangyilun666/trustgate-middleware/actions/workflows/ci.yml)
-[![version](https://img.shields.io/badge/version-v0.1.0-ffd9a3?style=flat-square)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-v0.1.1-ffd9a3?style=flat-square)](CHANGELOG.md)
 [![license](https://img.shields.io/badge/license-MIT-9fe6ff?style=flat-square)](LICENSE)
 
-> **Preview (0.1.0) — unaudited.** A plugin is **deployment trust**, not a sandbox.
+> **Preview (0.1.1) — unaudited.** A plugin is **deployment trust**, not a sandbox.
 > Read [TrustGate RFC-0001](https://github.com/jiangyilun666/trustgate/blob/main/RFC-0001-pluggable-middleware.md)
 > before installing third-party plugins.
 
@@ -20,10 +20,15 @@ kit** for that layer — it does not fork or duplicate TrustGate:
 - **Manifest builder** — computes `entryDigest`, validates fields, writes manifests.
 - **Independent conformance runner** — spawns a plugin and checks the protocol
   without TrustGate installed.
-- **Reference plugins** — `audit-gate` (enforce an
-  `mcp-tool-poisoning-audit.evidence/v1` quarantine; fail-closed) and `observer`.
-- **Optional integration test** — drives the real TrustGate gateway + Node/Python
-  verifiers when a sibling checkout exists.
+- **Reference plugins** — `audit-gate` (enforce a real
+  `mcp-tool-poisoning-audit.evidence/v1` quarantine for the real `notes-mcp`
+  tools `search_notes` / `read_note`; fail-closed) and `observer`.
+- **Real end-to-end demo** — `examples/e2e/` wires **audit evidence → audit-gate
+  quarantine → TrustGate layer 7 → signed TrustGate evidence → complaint draft**
+  with a minimal notes MCP server (`search_notes`, `read_note`), a failing
+  `notes-mcp-pro` pack (both tools blocked) and a passing `notes-mcp` pack
+  (both tools allowed). Two integration tests run the real gateway + Node/Python
+  verifiers when a TrustGate checkout exists (auto-skip in standalone CI).
 
 ## Quick start
 
@@ -35,11 +40,13 @@ node bin/trustgate-middleware.mjs conformance \
   --manifest examples/audit-gate/manifest.json --json
 ```
 
-Run the real integration (requires a TrustGate checkout at `../trustgate`, or
-`TRUSTGATE_DIR=/path/to/trustgate`):
+Run the real end-to-end integration (requires a TrustGate checkout at
+`../trustgate`, or `TRUSTGATE_DIR=/path/to/trustgate`):
 
 ```bash
 node --test test/integration.test.mjs
+# e2e: notes-mcp-pro evidence -> quarantine search_notes/read_note -> PLUGIN_BLOCKED
+#      notes-mcp pass evidence  -> tools allowed -> Node + Python verify
 ```
 
 With TrustGate:
@@ -50,9 +57,14 @@ trustgate wrap --policy policies/agent-default.json \
   --key keys/issuer.key.json -- node my-mcp-server.mjs
 ```
 
-The `audit-gate` example blocks every tool in `evidence.quarantine` (and
-returns a `tools/list` error if the evidence is missing or malformed).
-A plugin can only **block** or **require approval**; the base deny always wins.
+The `audit-gate` example reads the vendored real `notes-mcp-pro` evidence
+(`examples/audit-gate/evidence/notes-mcp-pro/evidence.json`) and blocks
+`search_notes` and `read_note` (hides both from `tools/list`, denies calls at
+layer 7). With the passing `notes-mcp` evidence (via `--plugin-config`), both
+tools are allowed. Missing/invalid evidence fails closed. A plugin can only
+**block** or **require approval**; the base deny always wins.
+See [`examples/e2e/README.md`](examples/e2e/README.md) for the full
+audit-evidence → TrustGate quarantine → complaint-draft chain and provenance.
 
 ## SDK in 20 lines
 
@@ -115,8 +127,12 @@ src/plugin.mjs          createPlugin() runtime SDK
 src/manifest.mjs        manifest builder + entryDigest verification
 src/conformance.mjs     independent conformance harness
 bin/trustgate-middleware.mjs   CLI: conformance / manifest
-examples/audit-gate/    audit evidence → quarantine plugin (fail-closed)
+examples/audit-gate/    real notes-mcp evidence → quarantine plugin (fail-closed)
+examples/audit-gate/evidence/  vendored real audit packs (notes-mcp pass, notes-mcp-pro fail)
+examples/e2e/           notes MCP server + policy + end-to-end tests
 examples/observer/      minimal example plugin
+security/               pinned local scanner toolchain (semgrep/gitleaks/trivy/osv)
+SECURITY-REPORT.md      security baseline self-assessment (not a third-party audit)
 test/plugin.test.mjs    standalone tests
 test/integration.test.mjs  real TrustGate integration (auto-skips)
 PROTOCOL.md             trustgate.plugins/v1 reference
@@ -130,6 +146,8 @@ PROTOCOL.md             trustgate.plugins/v1 reference
   policy logic; add your own tests (as this repo does for the examples).
 - `audit-gate` enforces a **quarantine list** from an evidence file; it does not
   itself run the audit. Generate evidence with `mcp-tool-poisoning-audit`.
+  The vendored evidence is real output but the target samples are synthetic and
+  static-only; the complaint draft is a draft requiring human review.
 - TrustGate and this repo are unaudited previews; no SLA.
 
 ## License

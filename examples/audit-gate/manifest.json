@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "Quarantine tools marked by an MCP tool-poisoning audit evidence file; fail-closed when the evidence is missing or invalid.",
   "entry": "plugin.mjs",
-  "entryDigest": "1f8dc12a06293ee49e5708a00a000fe7245cc18729f6291be14442fdbd519911",
+  "entryDigest": "a7aac037958590720efc20cb799e4dc72a90cb4affd721f29080db55d4e5991c",
   "command": [
     "node",
     "plugin.mjs"
@@ -15,6 +15,6 @@
   "timeoutMs": 1500,
   "failMode": "closed",
   "config": {
-    "evidencePath": "./evidence.sample.json"
+    "evidencePath": "./evidence/notes-mcp-pro/evidence.json"
   }
 }

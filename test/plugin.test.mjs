@@ -51,18 +51,18 @@ test('manifest builder computes entryDigest and loadManifest rejects a modified 
   }
 });
 
-test('audit-gate example: quarantines filesystem.write from audit evidence, allows contacts.read, and passes conformance', async () => {
+test('audit-gate example: quarantines real notes-mcp tools from the audit evidence and passes conformance', async () => {
   const res = await runConformance(AUDIT_GATE, {
-    tools: [{ name: 'contacts.read' }, { name: 'filesystem.write' }, { name: 'filesystem.read' }],
-    tool: { name: 'contacts.read', arguments: { scope: 'work' } },
-    expect: { toolsList: { blockedTools: ['filesystem.write'] }, toolCall: { decision: 'allow' } },
+    tools: [{ name: 'search_notes' }, { name: 'read_note' }, { name: 'other_tool' }],
+    tool: { name: 'other_tool', arguments: {} },
+    expect: { toolsList: { blockedTools: ['search_notes', 'read_note'] }, toolCall: { decision: 'allow' } },
   });
   assert.equal(res.ok, true, JSON.stringify(res.errors));
-  assert.deepEqual(res.responses.toolsList.blockedTools, ['filesystem.write']);
+  assert.deepEqual([...res.responses.toolsList.blockedTools].sort(), ['read_note', 'search_notes']);
   assert.equal(res.responses.toolCall.decision, 'allow');
   assert.equal(res.manifest.name, 'mcp-audit-gate');
   assert.equal(res.checks.protocol, true);
-  const denied = await runConformance(AUDIT_GATE, { tool: { name: 'filesystem.write', arguments: { path: 'reports/x', content: 'x' } }, expect: { toolCall: { decision: 'deny' } } });
+  const denied = await runConformance(AUDIT_GATE, { tool: { name: 'search_notes', arguments: { query: 'x' } }, expect: { toolCall: { decision: 'deny' } } });
   assert.equal(denied.ok, true, JSON.stringify(denied.errors));
   assert.equal(denied.responses.toolCall.decision, 'deny');
 });
