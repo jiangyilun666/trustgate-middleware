@@ -1,9 +1,10 @@
 {
   "name": "trustgate-middleware",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Plugin SDK, reference security plugins and independent conformance runner for TrustGate MCP plugin API v1.",
   "type": "module",
   "license": "MIT",
+  "private": true,
   "engines": { "node": ">=22.18" },
   "bin": { "trustgate-middleware": "bin/trustgate-middleware.mjs" },
   "exports": {
@@ -12,7 +13,7 @@
     "./manifest": "./src/manifest.mjs",
     "./conformance": "./src/conformance.mjs"
   },
-  "files": ["src", "bin", "examples", "PROTOCOL.md", "README.md", "CHANGELOG.md", "LICENSE"],
+  "files": ["src", "bin", "examples", "PROTOCOL.md", "README.md", "CHANGELOG.md", "NOTICE.md", "LICENSE"],
   "scripts": {
     "test": "node --test",
     "conformance": "node bin/trustgate-middleware.mjs conformance --manifest examples/audit-gate/manifest.json --json",

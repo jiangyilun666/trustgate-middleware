@@ -11,3 +11,4 @@
   is included in signed evidence and passed to the plugin process.
 - Plugin API v1 is a preview (0.1.0), unaudited. Support is best-effort, no SLA.
 - Supported version: latest 0.1.x line.
+- **npm name collision:** the npm package `trustgate-middleware` is a third-party project (`open-biz/trustgate`), not this repository. This repo is not published to npm; `package.json` is `private: true`. Use GitHub Release/source. See `NOTICE.md`.

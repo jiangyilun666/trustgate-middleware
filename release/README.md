@@ -26,7 +26,7 @@ tarball `sha256` with the release `SHA256SUMS` asset.
 
 ## Limitations
 
-- No npm publication / npm provenance is configured (GitHub Release only).
+- No npm publication / npm provenance is configured (GitHub Release only). The npm name `trustgate-middleware` is **occupied by an unrelated third-party package** (`open-biz/trustgate`); `package.json` is `private: true` and future npm publication would use a separate scope/name (see `../NOTICE.md`).
 - No Sigstore/cosign keyless provenance yet; a single maintainer-held key is a
   weaker trust anchor than transparency-log-backed signing.
 - Key rotation/revocation policy is not implemented; publish a new key file in

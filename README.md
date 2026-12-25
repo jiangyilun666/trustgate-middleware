@@ -3,12 +3,21 @@
 **Plugin SDK, reference plugins and independent conformance runner for TrustGate MCP plugin API v1.**
 
 [![CI](https://github.com/jiangyilun666/trustgate-middleware/actions/workflows/ci.yml/badge.svg)](https://github.com/jiangyilun666/trustgate-middleware/actions/workflows/ci.yml)
-[![version](https://img.shields.io/badge/version-v0.1.1-ffd9a3?style=flat-square)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-v0.1.2-ffd9a3?style=flat-square)](CHANGELOG.md)
 [![license](https://img.shields.io/badge/license-MIT-9fe6ff?style=flat-square)](LICENSE)
 
-> **Preview (0.1.1) — unaudited.** A plugin is **deployment trust**, not a sandbox.
+> **Preview (0.1.2) — unaudited.** A plugin is **deployment trust**, not a sandbox.
 > Read [TrustGate RFC-0001](https://github.com/jiangyilun666/trustgate/blob/main/RFC-0001-pluggable-middleware.md)
 > before installing third-party plugins.
+
+> **npm 名称说明（重要）**：npm 上的 `trustgate-middleware@1.0.0` 是**第三方**包
+> （`open-biz/trustgate`，maintainer `routerteam`，2026-04-04 发布，描述为
+> "The trust layer for the agent economy…"），**与本仓库 / TrustGate / ATS 无关**。
+> 本仓库**没有发布 npm 包**，本项目只通过 GitHub Release + 源码分发；`package.json` 已设
+> `"private": true` 防止误发布到该同名包。未来若上 npm，将使用独立 scope/名称（例如
+> `@aetherj/trustgate-middleware`，**需先确认 scope 归属与发布权限**），不会使用
+> 已被占用的 `trustgate-middleware`。npm 上的 `trustgate` 目前为空，但本仓库也不占用它。
+> 详见 [NOTICE.md](NOTICE.md)。
 
 ## What this is
 
@@ -69,7 +78,8 @@ audit-evidence → TrustGate quarantine → complaint-draft chain and provenance
 ## SDK in 20 lines
 
 ```js
-import { createPlugin } from 'trustgate-middleware/plugin';
+// 仓库内示例（npm 未发布；不要 `npm install trustgate-middleware`，那是第三方包）
+import { createPlugin } from './src/plugin.mjs';
 
 createPlugin({
   onToolsList({ tools, config }) {
@@ -85,7 +95,8 @@ createPlugin({
 Build a manifest:
 
 ```js
-import { buildManifest, writeManifest } from 'trustgate-middleware/manifest';
+// 仓库内示例（未来 npm 包名未定）
+import { buildManifest, writeManifest } from './src/manifest.mjs';
 writeManifest(buildManifest({
   name: 'my-plugin', version: '0.1.0', entryFile: './plugin.mjs',
   out: './manifest.json', capabilities: ['tools:read'], config: {},
