@@ -9,11 +9,18 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
+    name: test (standalone)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
@@ -24,11 +31,60 @@ jobs:
           node --check src/manifest.mjs
           node --check src/conformance.mjs
           node --check bin/trustgate-middleware.mjs
-      - name: Tests (standalone; real TrustGate integration auto-skips)
-        run: node --test
+      - name: Tests (standalone; integration auto-skips here and is required in the integration job)
+        run: node --test test/plugin.test.mjs
       - name: Conformance on reference plugins
         run: |
           node bin/trustgate-middleware.mjs conformance --manifest examples/audit-gate/manifest.json --json
           node bin/trustgate-middleware.mjs conformance --manifest examples/observer/manifest.json --json
       - name: Pack dry-run
         run: npm pack --dry-run
+
+  integration:
+    name: integration (real TrustGate E2E, pinned)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out middleware
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: trustgate-middleware
+          persist-credentials: false
+      - name: Check out TrustGate (pinned)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: jiangyilun666/trustgate
+          ref: 6a84ef048541c3af39f3cf39fd606ca31cdc6249
+          path: trustgate
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Run real E2E (must not skip)
+        working-directory: trustgate-middleware
+        env:
+          TRUSTGATE_DIR: ../trustgate
+          REQUIRE_TRUSTGATE: "1"
+        run: node --test test/integration.test.mjs
+
+  all-green:
+    name: all-green
+    if: always()
+    needs: [test, integration]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every required job to succeed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          needs = json.loads(os.environ['NEEDS'])
+          bad = {k: v.get('result') for k, v in needs.items() if v.get('result') != 'success'}
+          if bad:
+              print('non-success required jobs:', bad, file=sys.stderr)
+              sys.exit(1)
+          print('all required jobs succeeded:', ', '.join(sorted(needs)))
+          PY

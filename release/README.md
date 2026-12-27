@@ -1,10 +1,10 @@
 # Release signing & verification
 
-`v0.1.1` (and later) releases attach:
+`v0.1.0` (and later) releases attach:
 
-- `trustgate-middleware-<version>.tgz` — the exact published package tarball
+- `evidweft-<version>.tgz` — the exact published package tarball
 - `SHA256SUMS` — tarball SHA-256
-- `release-manifest.json` — `{format:"trustgate-middleware.release/v1", name, version, tag, commit, generatedAt, tarball:{file,sha256,bytes}, publicKey, notes}`
+- `release-manifest.json` — `{format:"evidweft.release/v1", name, version, tag, commit, generatedAt, tarball:{file,sha256,bytes}, publicKey, notes}`
 - `release-manifest.sig` — base64url Ed25519 signature over `canonical(manifest)` (sorted JSON, no whitespace)
 - `release.pub.json` — release public key (`Ed25519`, raw public key base64url, `keyId`)
 
@@ -26,7 +26,7 @@ tarball `sha256` with the release `SHA256SUMS` asset.
 
 ## Limitations
 
-- No npm publication / npm provenance is configured (GitHub Release only). The npm name `trustgate-middleware` is **occupied by an unrelated third-party package** (`open-biz/trustgate`); `package.json` is `private: true` and future npm publication would use a separate scope/name (see `../NOTICE.md`).
+- No npm publication / npm provenance is configured (GitHub Release only). The npm name `evidweft` is **occupied by an unrelated third-party package** (`open-biz/trustgate`); `package.json` is `private: true` and future npm publication would use a separate scope/name (see `../NOTICE.md`).
 - No Sigstore/cosign keyless provenance yet; a single maintainer-held key is a
   weaker trust anchor than transparency-log-backed signing.
 - Key rotation/revocation policy is not implemented; publish a new key file in

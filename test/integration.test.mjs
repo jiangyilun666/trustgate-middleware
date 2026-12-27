@@ -2,8 +2,9 @@
 // quarantine -> signed TrustGate evidence -> verifier; the audit dossier /
 // complaint draft is vendored alongside the evidence.
 //
-// Auto-skips when no TrustGate checkout is present (CI of this standalone repo);
-// runs locally with ../trustgate or TRUSTGATE_DIR=...
+// Auto-skips when no TrustGate checkout is present (standalone local runs);
+// CI sets REQUIRE_TRUSTGATE=1 so a missing checkout is a hard failure, and
+// TRUSTGATE_DIR=../trustgate with a pinned checkout to actually run the E2E.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -16,6 +17,9 @@ import { createInterface } from 'node:readline';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TRUSTGATE = process.env.TRUSTGATE_DIR ? resolve(process.env.TRUSTGATE_DIR) : resolve(ROOT, '..', 'trustgate');
 const HAS_TRUSTGATE = existsSync(resolve(TRUSTGATE, 'bin/trustgate.mjs')) && existsSync(resolve(TRUSTGATE, 'demo/mcp-server.mjs')) && existsSync(resolve(TRUSTGATE, 'keys/issuer.key.json'));
+if (process.env.REQUIRE_TRUSTGATE === '1' && !HAS_TRUSTGATE) {
+  throw new Error(`REQUIRE_TRUSTGATE=1 but no TrustGate checkout found at ${TRUSTGATE}`);
+}
 
 function startGateway(tmp, { pluginConfig } = {}) {
   const paths = {
